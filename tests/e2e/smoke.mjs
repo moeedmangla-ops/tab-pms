@@ -69,7 +69,7 @@ try {
   // Clients
   await mp.goto(`${BASE}/clients`);
   const mpClients = Number(((await mp.locator("text=/client\\(s\\) in view/").textContent()).match(/\d+/) ?? [0])[0]);
-  check("MP sees all 20 clients", mpClients === 20, String(mpClients));
+  check("MP sees every client (20 demo + any created by tests)", mpClients >= 20, String(mpClients));
   await shot(mp, "04-clients");
   const ex = await mp.request.get(`${BASE}/api/clients/export`);
   check("Excel export of the client view downloads", ex.status() === 200 && (ex.headers()["content-type"] ?? "").includes("spreadsheetml"), String(ex.status()));
@@ -88,6 +88,33 @@ try {
   }
   await mp.goto(`${BASE}/leads`);
   await shot(mp, "06-leads");
+  // Proposals
+  await mp.goto(`${BASE}/`);
+  const openN = Number((await mp.locator("a:has-text('Open proposals') > div").nth(1).textContent()).trim());
+  await mp.goto(`${BASE}/proposals?status=OPEN`);
+  const openListN = Number(((await mp.locator("text=/\\d+ proposal\\(s\\)/").first().textContent()).match(/\d+/) ?? ["-2"])[0]);
+  check("dashboard 'Open proposals' figure matches the proposals list", openN === openListN, `${openN} vs ${openListN}`);
+  await shot(mp, "10-proposals");
+  await mp.goto(`${BASE}/proposals/new`);
+  await mp.fill('input[name="title"]', "E2E test proposal");
+  const forOpt = await mp.locator('select[name="for"] optgroup[label^="Leads"] option').first().getAttribute("value");
+  await mp.selectOption('select[name="for"]', forOpt);
+  await mp.fill('input[name="l0_description"]', "Quarterly VAT returns");
+  await mp.fill('input[name="l0_fee"]', "3000");
+  await mp.selectOption('select[name="l0_billingFrequency"]', "QUARTERLY");
+  await mp.click("button:has-text('Save draft')");
+  await mp.waitForURL(/\/proposals\/[a-z0-9]+\?ok=/);
+  const body = await mp.textContent("main");
+  check("a proposal can be created from the form, valued at 4 x 3,000", body.includes("Proposal saved as a draft") && body.includes("12,000"));
+  await shot(mp, "11-proposal-detail");
+  await mp.fill('input[name="nextFollowUpDate"]', new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10));
+  await mp.click("button:has-text('Mark as sent')");
+  const sentOk = await mp.waitForSelector("text=Marked as sent", { timeout: 10000 }).then(() => true).catch(() => false);
+  check("marking as sent works", sentOk && (await mp.locator("button:has-text('Log follow-up')").count()) === 1);
+  const printHref = await mp.locator("a:has-text('Printable proposal')").getAttribute("href");
+  await mp.goto(`${BASE}${printHref}`);
+  check("printable proposal shows the firm letterhead and totals", (await mp.textContent("body")).includes("Prepared for") && (await mp.textContent("body")).includes("First-year total"));
+  await shot(mp, "12-proposal-print");
   await mp.goto(`${BASE}/work`);
   await shot(mp, "07-my-work");
   await mp.goto(`${BASE}/settings?tab=rules`);
@@ -108,6 +135,8 @@ try {
   check("BD cannot export clients (server-side 403)", r.status() === 403, String(r.status()));
   await bd.goto(`${BASE}/leads`);
   check("BD can open leads", (await bd.textContent("h1")) === "Leads");
+  await bd.goto(`${BASE}/proposals/new`);
+  check("BD can create proposals for leads but sees no existing clients", (await bd.locator('optgroup[label^="Leads"]').count()) === 1 && (await bd.locator('optgroup[label^="Existing clients"]').count()) === 0);
 
   // Accountant: assigned clients only
   const { page: ac } = await login(browser, "accountant@tabconsultants.test");
@@ -121,6 +150,8 @@ try {
   const { page: ro } = await login(browser, "readonly@tabconsultants.test");
   await ro.goto(`${BASE}/clients`);
   check("Read-only sees no 'New client' button", (await ro.locator("a:has-text('New client')").count()) === 0);
+  await ro.goto(`${BASE}/proposals`);
+  check("Read-only can view proposals but not create them", (await ro.textContent("h1")) === "Proposals" && (await ro.locator("a:has-text('New proposal')").count()) === 0);
   await ro.goto(`${BASE}/obligations?view=firm`);
   check("Read-only has no inline status control", (await ro.locator('select[form^="st-"]').count()) === 0);
 

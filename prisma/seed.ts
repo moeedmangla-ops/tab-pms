@@ -10,6 +10,8 @@ import { MATRIX, ROLE_LABEL } from "../src/lib/permissions";
 import { generateObligations } from "../src/lib/engine/generate";
 import { addDays, addMonths, fromDbDate, toDbDate, todayDubai, ymd } from "../src/lib/dates";
 import { STATUS_ORDER } from "../src/lib/engine/workflow";
+import { computeTotals, DEFAULT_TERMS } from "../src/lib/services/proposals";
+import { randomUUID } from "node:crypto";
 
 const prisma = new PrismaClient();
 const DEMO = process.env.SEED_DEMO !== "false";
@@ -263,9 +265,66 @@ async function demo() {
   void addMonths; void ymd;
 }
 
+/** Demo proposals: one in each state, so the Proposals screen shows real examples. */
+async function demoProposals() {
+  if ((await prisma.proposal.count()) > 0) return;
+  const today = todayDubai();
+  const bd = await prisma.user.findFirst({ where: { role: { key: "BUSINESS_DEVELOPMENT" } } });
+  const p2 = await prisma.user.findFirst({ where: { email: "partner.tax@tabconsultants.test" } });
+  if (!bd || !p2) return;
+  const lead = (n: string) => prisma.lead.findFirst({ where: { name: n } });
+  const client = (c: string) => prisma.client.findUnique({ where: { clientCode: c } });
+  type L = { serviceLine: ServiceLine; description: string; billingFrequency: "MONTHLY" | "QUARTERLY" | "ANNUAL" | "ONE_OFF"; fee: number; quantity?: number; discountPct?: number };
+  const make = async (o: { title: string; leadId?: string; clientId?: string; ownerId: string; status: "DRAFT" | "SENT" | "NEGOTIATION" | "ACCEPTED" | "DECLINED"; issued: number; follow?: number; reason?: string; lines: L[]; events: [string, string, number][] }) => {
+    const lines = o.lines.map((l, i) => ({ ...l, quantity: l.quantity ?? 1, discountPct: l.discountPct ?? 0, sortOrder: i + 1 }));
+    const totals = computeTotals(lines);
+    const issue = addDays(today, -o.issued);
+    const year = Number(issue.slice(0, 4));
+    const rows = await prisma.$queryRaw<{ n: number }[]>`INSERT INTO invoice_series (id, prefix, year, "nextNumber") VALUES (${`ser_${randomUUID()}`}, 'PRO', ${year}, 2) ON CONFLICT (prefix, year) DO UPDATE SET "nextNumber" = invoice_series."nextNumber" + 1 RETURNING ("nextNumber" - 1) AS n`;
+    const closed = o.status === "ACCEPTED" || o.status === "DECLINED";
+    await prisma.proposal.create({
+      data: {
+        number: `PRO-${year}-${String(rows[0].n).padStart(4, "0")}`,
+        title: o.title, leadId: o.leadId, clientId: o.clientId, ownerId: o.ownerId, status: o.status,
+        issueDate: toDbDate(issue), validUntil: toDbDate(addDays(issue, 30)),
+        nextFollowUpDate: o.follow !== undefined ? toDbDate(addDays(today, o.follow)) : null,
+        terms: DEFAULT_TERMS, ...totals,
+        sentAt: o.status === "DRAFT" ? null : new Date(`${addDays(issue, 1)}T07:00:00Z`),
+        decidedAt: closed ? new Date(`${addDays(today, -2)}T08:00:00Z`) : null,
+        closeReason: o.reason ?? null,
+        lines: { create: lines },
+        events: { create: o.events.map(([kind, note, daysAgo]) => ({ kind, note, userId: o.ownerId, at: new Date(`${addDays(today, -daysAgo)}T07:30:00Z`) })) },
+      },
+    });
+  };
+  const ravi = await lead("Ravi Shankar"), aisha = await lead("Aisha Rahman"), elena = await lead("Elena Petrova");
+  const c4 = await client("TAB-1004"), c7 = await client("TAB-1007");
+  if (ravi) await make({ title: "Statutory audit for the year ending 31 December 2026", leadId: ravi.id, ownerId: bd.id, status: "SENT", issued: 9, follow: -1,
+    lines: [{ serviceLine: "AUDIT", description: "Statutory audit and audit report to the free zone authority", billingFrequency: "ANNUAL", fee: 42000 }, { serviceLine: "CORPORATE_TAX", description: "Corporate Tax return preparation and filing", billingFrequency: "ANNUAL", fee: 9500 }],
+    events: [["CREATED", "Draft created", 9], ["SENT", "Sent to Ravi by email", 8], ["FOLLOW_UP", "Called; reviewing with his partner this week", 4]] });
+  if (aisha) await make({ title: "Tax advisory retainer and transfer pricing documentation", leadId: aisha.id, ownerId: bd.id, status: "NEGOTIATION", issued: 14, follow: 2,
+    lines: [{ serviceLine: "TAX_ADVISORY", description: "Quarterly tax advisory retainer for the group", billingFrequency: "QUARTERLY", fee: 9000 }, { serviceLine: "TRANSFER_PRICING", description: "Transfer pricing Local File and master file", billingFrequency: "ONE_OFF", fee: 25000, discountPct: 10 }],
+    events: [["CREATED", "Draft created", 14], ["SENT", "Sent", 13], ["NEGOTIATION", "Asked for a discount on the Local File", 6], ["FOLLOW_UP", "Offered 10% on the TP documentation; revised proposal sent", 3]] });
+  if (elena) await make({ title: "Free zone setup and Corporate Tax registration", leadId: elena.id, ownerId: bd.id, status: "DRAFT", issued: 1, follow: 3,
+    lines: [{ serviceLine: "BUSINESS_SETUP", description: "Free zone company formation and licence", billingFrequency: "ONE_OFF", fee: 12000 }, { serviceLine: "CORPORATE_TAX", description: "Corporate Tax registration and annual return", billingFrequency: "ANNUAL", fee: 8500 }],
+    events: [["CREATED", "Draft created", 1]] });
+  if (c4) {
+    await make({ title: "Monthly bookkeeping add-on", clientId: c4.id, ownerId: p2.id, status: "ACCEPTED", issued: 12,
+      lines: [{ serviceLine: "BOOKKEEPING", description: "Monthly bookkeeping and management accounts", billingFrequency: "MONTHLY", fee: 2500 }],
+      events: [["CREATED", "Draft created", 12], ["SENT", "Sent", 11], ["ACCEPTED", "Accepted by the director", 2]] });
+    if (!(await prisma.serviceEngagement.findFirst({ where: { clientId: c4.id, serviceLine: "BOOKKEEPING" } })))
+      await prisma.serviceEngagement.create({ data: { clientId: c4.id, serviceLine: "BOOKKEEPING", fee: 2500, billingFrequency: "MONTHLY", contractStart: toDbDate(addDays(today, -2)), partnerId: p2.id } });
+  }
+  if (c7) await make({ title: "Outsourced CFO service", clientId: c7.id, ownerId: p2.id, status: "DECLINED", issued: 20, reason: "Price",
+    lines: [{ serviceLine: "OUTSOURCED_CFO", description: "Part-time CFO, two days a month", billingFrequency: "MONTHLY", fee: 7500 }],
+    events: [["CREATED", "Draft created", 20], ["SENT", "Sent", 19], ["DECLINED", "Price — will revisit next year", 2]] });
+  console.log(`Created ${await prisma.proposal.count()} demo proposals.`);
+}
+
 async function main() {
   await config();
   if (DEMO) await demo();
+  if (DEMO) await demoProposals();
   console.log(`Seed complete. Demo password for every *@tabconsultants.test user: ${DEMO ? DEMO_PASSWORD : "(no demo users)"}`);
 }
 

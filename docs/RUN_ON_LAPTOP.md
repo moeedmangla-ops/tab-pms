@@ -8,7 +8,8 @@
 | `start.bat` / `stop.bat` | Start or stop the web app and the reminder worker |
 | `autostart.bat` | Start at Windows sign-in, back up daily at 13:00 to OneDrive, no sleep on mains power |
 | `backup.bat` / `restore.bat` | Back up now / restore from a OneDrive backup |
-| `update.bat` | Back up, pull the latest version from GitHub, rebuild |
+| `update.bat` | Back up, pull the latest version from GitHub, update the database, rebuild |
+| `reset-login.bat` | Lost authenticator or password and no other admin: clears two-factor (new QR at next sign-in), unlocks, optional new password |
 
 The manual steps below do the same by hand.
 

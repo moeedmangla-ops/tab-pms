@@ -5,8 +5,9 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canEditLead, leadWhere } from "@/lib/permissions";
 import { STAGE_ORDER } from "@/lib/services/leads";
+import { STATUS_LABEL as P_LABEL, STATUS_TONE as P_TONE } from "@/lib/services/proposals";
 import { addDays, formatDate, formatDateTime, todayDubai } from "@/lib/dates";
-import { Flash, LEAD_STAGE_LABEL, PageHead, SERVICE_LABEL } from "@/components/ui";
+import { Flash, LEAD_STAGE_LABEL, PageHead, SERVICE_LABEL, aed } from "@/components/ui";
 import { SP } from "@/lib/web";
 import { LeadForm } from "../LeadForm";
 import { contact, convert, stage, update } from "../actions";
@@ -17,10 +18,11 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
   const l = await prisma.lead.findFirst({ where: { AND: [{ id, deletedAt: null }, leadWhere(u)] }, include: { owner: true, communications: { orderBy: { occurredAt: "desc" } }, convertedClient: { select: { id: true, legalName: true } } } });
   if (!l) notFound();
   const canEdit = canEditLead(u, l.ownerId);
-  const [owners, reasons, staff] = await Promise.all([
+  const [owners, reasons, staff, proposals] = await Promise.all([
     prisma.user.findMany({ where: { isActive: true, role: { key: { not: "READ_ONLY" } } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
     prisma.lostReason.findMany({ orderBy: { label: "asc" } }),
     prisma.user.findMany({ where: { isActive: true, role: { key: { notIn: ["BUSINESS_DEVELOPMENT", "READ_ONLY"] } } }, select: { id: true, name: true, role: { select: { key: true } } }, orderBy: { name: "asc" } }),
+    prisma.proposal.findMany({ where: { leadId: id, deletedAt: null }, orderBy: { createdAt: "desc" } }),
   ]);
   const responseH = l.firstContactAt ? (l.firstContactAt.getTime() - l.createdAt.getTime()) / 3_600_000 : null;
   const open = !["WON", "LOST"].includes(l.stage);
@@ -28,6 +30,7 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
     <>
       <PageHead title={l.company ?? l.name} sub={<>{l.name} · {LEAD_STAGE_LABEL[l.stage]} · owner {l.owner.name} · created {formatDateTime(l.createdAt)} · first contact {responseH === null ? <span className="chip t-red">not yet</span> : `after ${responseH < 48 ? `${responseH.toFixed(1)} h` : `${(responseH / 24).toFixed(1)} days`}`}</>}>
         {l.convertedClient && <Link className="btn" href={`/clients/${l.convertedClient.id}`}>Open client</Link>}
+        {canEdit && open && <Link className="btn btn-primary" href={`/proposals/new?leadId=${l.id}`}>New proposal</Link>}
       </PageHead>
       <Flash sp={await searchParams} />
       {canEdit ? <LeadForm action={update} l={l} owners={owners} defaultOwner={l.ownerId} submit="Save lead" /> : <div className="card p-4">You can view this lead but not edit it.</div>}
@@ -69,6 +72,18 @@ export default async function LeadPage({ params, searchParams }: { params: Promi
           </form>
         </div>
       )}
+      <section className="card mt-4 overflow-hidden">
+        <h2 className="h2 border-b border-line px-3 py-2">Proposals</h2>
+        <table className="tbl">
+          <thead><tr><th>Number</th><th>Title</th><th>Status</th><th className="text-right">First-year value</th><th>Next follow-up</th></tr></thead>
+          <tbody>
+            {proposals.map((p) => (
+              <tr key={p.id}><td className="font-mono text-[12px]"><Link href={`/proposals/${p.id}`}>{p.number}</Link></td><td><Link href={`/proposals/${p.id}`}>{p.title}</Link></td><td><span className={`chip ${P_TONE[p.status]}`}>{P_LABEL[p.status]}</span></td><td className="text-right tabular-nums">{aed(p.firstYearValue)}</td><td>{formatDate(p.nextFollowUpDate)}</td></tr>
+            ))}
+            {proposals.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-muted">No proposal yet.{canEdit && open ? <> <Link className="text-brand-accent" href={`/proposals/new?leadId=${l.id}`}>Create one</Link></> : null}</td></tr>}
+          </tbody>
+        </table>
+      </section>
       <section className="card mt-4">
         <h2 className="h2 border-b border-line px-3 py-2">Interactions</h2>
         <ol className="divide-y divide-[var(--line)]">

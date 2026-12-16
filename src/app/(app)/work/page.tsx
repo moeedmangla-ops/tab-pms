@@ -29,6 +29,8 @@ export default async function MyWork() {
   for (const t of tasks) items.push({ date: t.dueDate ? fromDbDate(t.dueDate) : "9999-12-31", kind: "Task", title: t.title, sub: `${t.client?.legalName ?? ""} · ${t.priority.toLowerCase()} · due ${formatDate(t.dueDate)}`, href: t.client ? `/clients/${t.client.id}?tab=tasks` : "/work", t: t.dueDate && fromDbDate(t.dueDate) < today ? "red" : "blue" });
   if (access(u, "leads").scope !== "none") {
     const leads = await prisma.lead.findMany({ where: { ownerId: u.id, deletedAt: null, stage: { notIn: ["WON", "LOST"] }, nextActionDate: { lte: toDbDate(addDays(today, 3)) } } });
+    const props = await prisma.proposal.findMany({ where: { ownerId: u.id, deletedAt: null, status: { in: ["SENT", "NEGOTIATION"] }, nextFollowUpDate: { lte: toDbDate(addDays(today, 3)) } }, include: { lead: true, client: true } });
+    for (const pr of props) items.push({ date: fromDbDate(pr.nextFollowUpDate!), kind: "Proposal", title: `${pr.number} — ${pr.client?.legalName ?? pr.lead?.company ?? pr.lead?.name ?? ""}`, sub: `Follow up · AED ${Number(pr.firstYearValue).toLocaleString("en-AE")} · ${pr.nextFollowUpNote ?? pr.title}`, href: `/proposals/${pr.id}`, t: fromDbDate(pr.nextFollowUpDate!) < today ? "red" : "amber" });
     for (const l of leads) items.push({ date: fromDbDate(l.nextActionDate), kind: "Lead", title: l.company ?? l.name, sub: `${LEAD_STAGE_LABEL[l.stage]} · ${l.nextAction ?? "next action"} · ${formatDate(l.nextActionDate)}`, href: `/leads/${l.id}`, t: fromDbDate(l.nextActionDate) < today ? "red" : "amber" });
   }
   items.sort((a, b) => a.date.localeCompare(b.date));
@@ -40,7 +42,7 @@ export default async function MyWork() {
           {items.map((i, n) => (
             <li key={n} className={`flex items-center gap-3 px-4 py-2 bar-${i.t}`}>
               <span className="w-24 shrink-0 tabular-nums text-muted">{i.date === "9999-12-31" ? "No date" : formatDate(i.date)}</span>
-              <span className={`chip t-${i.t} w-16 text-center`}>{i.kind}</span>
+              <span className={`chip t-${i.t} w-[72px] text-center`}>{i.kind}</span>
               <div className="min-w-0"><Link href={i.href} className="font-medium text-brand-accent hover:underline">{i.title}</Link><div className="truncate text-[12px] text-muted">{i.sub}</div></div>
             </li>
           ))}

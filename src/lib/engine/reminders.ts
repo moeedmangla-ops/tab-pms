@@ -274,13 +274,14 @@ export async function runDigests(now = new Date()): Promise<{ digests: number; s
   for (const u of users) {
     if (onLeave(u, today)) continue;
     const mine: Prisma.ObligationWhereInput = { ...OPEN_WHERE, OR: [{ preparerId: u.id }, { reviewerId: u.id }] };
-    const [overdue, thisWeek, waiting, leads] = await Promise.all([
+    const [overdue, thisWeek, waiting, leads, proposals] = await Promise.all([
       prisma.obligation.findMany({ where: { ...mine, statutoryDueDate: { lt: toDbDate(today) } }, include: { client: true }, orderBy: { statutoryDueDate: "asc" }, take: 50 }),
       prisma.obligation.findMany({ where: { ...mine, statutoryDueDate: { gte: toDbDate(today), lte: toDbDate(weekEnd) } }, include: { client: true }, orderBy: { statutoryDueDate: "asc" }, take: 50 }),
       prisma.obligation.findMany({ where: { ...OPEN_WHERE, reviewerId: u.id, status: "PENDING_INTERNAL_REVIEW" }, include: { client: true }, take: 50 }),
       prisma.lead.findMany({ where: { ownerId: u.id, deletedAt: null, stage: { notIn: ["WON", "LOST"] }, nextActionDate: { lte: toDbDate(today) } }, take: 50 }),
+      prisma.proposal.findMany({ where: { ownerId: u.id, deletedAt: null, status: { in: ["SENT", "NEGOTIATION"] }, nextFollowUpDate: { lte: toDbDate(today) } }, include: { lead: true, client: true }, take: 50 }),
     ]);
-    if (!overdue.length && !thisWeek.length && !waiting.length && !leads.length) continue;
+    if (!overdue.length && !thisWeek.length && !waiting.length && !leads.length && !proposals.length) continue;
     const line = (o: { client: { legalName: string }; title: string; statutoryDueDate: Date }) => `  - ${o.client.legalName}: ${o.title} (statutory ${formatDate(o.statutoryDueDate)})`;
     const text = [
       `Good morning ${u.name},`,
@@ -296,6 +297,9 @@ export async function runDigests(now = new Date()): Promise<{ digests: number; s
       "",
       `LEADS NEEDING ACTION (${leads.length})`,
       ...leads.map((l) => `  - ${l.company ?? l.name}: next action ${formatDate(l.nextActionDate)}`),
+      "",
+      `PROPOSALS TO FOLLOW UP (${proposals.length})`,
+      ...proposals.map((pr) => `  - ${pr.number} ${pr.client?.legalName ?? pr.lead?.company ?? pr.lead?.name ?? ""}: AED ${Number(pr.firstYearValue).toLocaleString("en-AE")} — follow up ${formatDate(pr.nextFollowUpDate)}`),
       "",
       `${process.env.APP_URL ?? ""}/work`,
     ].join("\n");
@@ -364,6 +368,32 @@ export async function runLeadReminders(now = new Date()) {
     const text = `${l.owner.name},\n\nThe next action on this lead was due ${formatDate(l.nextActionDate)}${l.nextAction ? ` (${l.nextAction})` : ""}.\nStage: ${l.stage}\n\nUpdate it here: ${process.env.APP_URL ?? ""}/leads/${l.id}`;
     try {
       if (await sendOnce(`lead|${l.id}|${l.owner.email}|${today}`, "LEAD_FOLLOW_UP", l.owner, subject, text, today)) sent++;
+    } catch {
+      /* logged as FAILED in reminder_log */
+    }
+  }
+  return { sent };
+}
+
+// ───────────── Proposal follow-up reminders ─────────────
+
+/** Emails each proposal owner on working days while a proposal's follow-up date has arrived. */
+export async function runProposalReminders(now = new Date()) {
+  const today = todayDubai(now);
+  const cal = await loadCalendar();
+  if (!cal.isWorkingDay(today)) return { sent: 0 };
+  const due = await prisma.proposal.findMany({
+    where: { deletedAt: null, status: { in: ["SENT", "NEGOTIATION"] }, nextFollowUpDate: { lte: toDbDate(today) } },
+    include: { owner: true, lead: true, client: true },
+  });
+  let sent = 0;
+  for (const p of due) {
+    if (!p.owner.isActive) continue;
+    const who = p.client?.legalName ?? p.lead?.company ?? p.lead?.name ?? "";
+    const subject = `Follow up proposal ${p.number}: ${who}`;
+    const text = `${p.owner.name},\n\nProposal ${p.number} "${p.title}" for ${who} (first-year value AED ${Number(p.firstYearValue).toLocaleString("en-AE")}) is due a follow-up today${p.nextFollowUpDate && p.nextFollowUpDate.toISOString().slice(0, 10) < today ? ` (it was due ${formatDate(p.nextFollowUpDate)})` : ""}.${p.nextFollowUpNote ? `\nPlanned: ${p.nextFollowUpNote}` : ""}\nValid until ${formatDate(p.validUntil)}. Status: ${p.status.toLowerCase()}.\n\nLog the follow-up and set the next date: ${process.env.APP_URL ?? ""}/proposals/${p.id}`;
+    try {
+      if (await sendOnce(`proposal|${p.id}|${p.owner.email}|${today}`, "PROPOSAL_FOLLOW_UP", p.owner, subject, text, today)) sent++;
     } catch {
       /* logged as FAILED in reminder_log */
     }

@@ -2,9 +2,11 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { access, leadWhere, clientWhere } from "@/lib/permissions";
 import { obligationExceptionCounts, listObligations } from "@/lib/services/obligations";
+import { proposalFigures } from "@/lib/services/proposals";
+import { clientFilterWhere } from "@/lib/services/clients";
 import { prisma } from "@/lib/db";
 import { addDays, formatDate, formatDateTime, toDbDate, todayDubai } from "@/lib/dates";
-import { PageHead, Stat, StatusChip, TYPE_LABEL } from "@/components/ui";
+import { PageHead, Stat, StatusChip, TYPE_LABEL, aed } from "@/components/ui";
 import { tone, isOverdue } from "@/lib/engine/workflow";
 
 export default async function Dashboard() {
@@ -16,7 +18,7 @@ export default async function Dashboard() {
 
   const c = seeObl ? await obligationExceptionCounts(u) : null;
   const leadBase = seeLeads ? { AND: [leadWhere(u), { deletedAt: null, stage: { notIn: ["WON", "LOST"] as ("WON" | "LOST")[] } }] } : null;
-  const [leadsAttention, openLeads, missingCount, jobs, urgent] = await Promise.all([
+  const [leadsAttention, openLeads, missingCount, jobs, urgent, prop, activeClients] = await Promise.all([
     leadBase ? prisma.lead.count({ where: { AND: [leadBase, { nextActionDate: { lt: toDbDate(today) } }] } }) : 0,
     leadBase ? prisma.lead.count({ where: leadBase }) : 0,
     seeClients
@@ -26,6 +28,8 @@ export default async function Dashboard() {
       : 0,
     prisma.jobRun.findMany({ distinct: ["jobName"], orderBy: [{ jobName: "asc" }, { startedAt: "desc" }] }),
     seeObl ? listObligations(u, { view: "firm", status: "OPEN", dueTo: addDays(today, 7) }, 1, 15) : null,
+    seeLeads ? proposalFigures(u) : null,
+    seeClients ? prisma.client.count({ where: clientFilterWhere(u, { status: "ACTIVE" }) }) : null,
   ]);
 
   return (
@@ -43,7 +47,11 @@ export default async function Dashboard() {
         </section>
       )}
 
-      <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
+      <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
+        {activeClients !== null && <Stat label="Active clients" value={activeClients} href="/clients?status=ACTIVE" />}
+        {prop && <Stat label={`Open proposals · ${aed(prop.open.value)}`} value={prop.open.n} href="/proposals?status=OPEN" />}
+        {prop && <Stat label="Proposal follow-ups due" value={prop.due.n} href="/proposals?status=ALL&followUp=due" tone={prop.due.n ? "red" : undefined} />}
+        {prop && <Stat label={`Proposals won this month · ${aed(prop.won.value)}`} value={prop.won.n} href="/proposals?status=ACCEPTED&decided=month" tone={prop.won.n ? "green" : undefined} />}
         {seeLeads && <Stat label="Leads needing attention" value={leadsAttention} href="/leads?attention=1" tone={leadsAttention ? "red" : undefined} />}
         {seeLeads && <Stat label="Open leads" value={openLeads} href="/leads" />}
         {seeClients && <Stat label="Clients missing deadline data" value={missingCount} href="/reports/missing-data" tone={missingCount ? "amber" : undefined} />}

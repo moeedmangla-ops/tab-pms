@@ -1,4 +1,10 @@
-# Session report — 15 Nov 2026 (updated)
+# Session report — 16 Dec 2026 (updated)
+
+**16 Dec — Proposals module (CRM).** Priced proposals to leads or clients: up to 8 lines (service, billing frequency, fee, quantity, discount), first-year / recurring / one-off values, VAT from the vat_rate table, gapless `PRO-YYYY-NNNN` numbers, statuses Draft → Sent → Negotiation → Accepted / Declined / Withdrawn, mandatory next follow-up while with the prospect (DB CHECK), follow-up log (also written to the lead/client timeline), owner reminder emails (deduplicated) plus digest and My work entries, printable letterhead proposal (browser print / PDF), accept → lead converted to client or services added to the client → obligations generated. Dashboard: Active clients, Open proposals, Proposal follow-ups due, Won this month. Lead page and a new client Proposals tab. Permissions follow Leads. Verified: unit 32/32, proposal lifecycle 19/19 (`npm run test:proposals`), browser 35/35. Also `windows/reset-login.bat` for a lost authenticator when there is no other administrator (not run on Windows).
+
+**Not in Proposals yet:** emailing the proposal from the system (needs the Microsoft 365 app registration), e-signature (out of scope per spec), proposal templates/price list, configurable lost reasons per proposal (shares the lead lost-reason list).
+
+## 15 Nov
 
 **15 Nov:** container restarted; database, web app and worker brought back up. Health `ok` once the reminder job ran. Browser suite 29/29 against the live app. Operating guide added (`docs/operating-guide.html`). Microsoft 365: the user's own account is connected to Claude (Mail.Send, Mail.Read.Shared, People.Read confirmed; tenant `tabconsultantsllc.com`); no `compliance@` shared mailbox surfaced in a people search; the application-level Graph app registration is still an admin step.
 

@@ -67,7 +67,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 12.5px; border-top: 1
     <li><a href="#day">4. The working day</a></li>
     <li><a href="#obligations">5. Working a deadline</a></li>
     <li><a href="#clients">6. Clients</a></li>
-    <li><a href="#leads">7. Enquiries and leads</a></li>
+    <li><a href="#leads">7. Leads and proposals</a></li>
     <li><a href="#email">8. Reminders and email</a></li>
     <li><a href="#m365">9. Microsoft 365 connection</a></li>
     <li><a href="#settings">10. Settings to review</a></li>
@@ -182,13 +182,24 @@ footer { margin-top: 48px; color: var(--muted); font-size: 12.5px; border-top: 1
   <li>Clients are archived, never deleted. <strong>Export view to Excel</strong> downloads whatever the current filters show.</li>
 </ul>
 
-<h2 id="leads">7. Enquiries and leads</h2>
+<h2 id="leads">7. Leads and proposals</h2>
 <p>Every lead must have an <strong>owner</strong> and a <strong>next-action date</strong>; the form will not save without them. A lead whose next action has passed appears under <strong>Needs attention</strong> on the dashboard and its owner gets an email each working day until it is updated.</p>
 <div class="flow"><span>New</span><i>→</i><span>Contacted</span><i>→</i><span>Qualified</span><i>→</i><span>Proposal Sent</span><i>→</i><span>Negotiation</span><i>→</i><span>Won</span><i>/</i><span>Lost (reason required)</span></div>
 <ul>
   <li><strong>Log contact</strong> on the lead records the call or email and sets the next action. The first logged contact stops the <strong>response-time clock</strong>, which the source report shows per source.</li>
   <li><strong>Convert to client</strong> on a won lead creates the client, carries over the contact and notes, creates the services you enter, and generates obligations. You are then taken to the client form to add the year-end, VAT and licence details.</li>
   <li>The pipeline tiles show count, value and weighted value per stage. The source report shows conversion and average fee per source.</li>
+</ul>
+<h3>Proposals</h3>
+<p>A proposal is a priced offer of services to a lead or to an existing client. Open <strong>Proposals</strong> in the menu, or use <strong>New proposal</strong> on a lead or on a client's Proposals tab.</p>
+<ul>
+  <li>Add up to 8 services, each with a fee, a billing frequency (per month, per quarter, per year or one-off), a quantity and an optional discount. Fees exclude VAT; VAT is added at the current standard rate from Settings.</li>
+  <li><strong>First-year value</strong> counts recurring fees over a full year plus one-off fees once. This is the figure on the dashboard and in the totals.</li>
+  <li>A new proposal is a <span class="chip c-grey">Draft</span>. Open <strong>Printable proposal</strong>, use <em>Print or save as PDF</em>, and email the PDF to the client. Then press <strong>Mark as sent</strong> and set the follow-up date.</li>
+  <li>While a proposal is <span class="chip c-blue">Sent</span> or in <span class="chip c-amber">Negotiation</span> it must have a next follow-up date. When that date arrives the owner gets an email and the proposal appears in My work and the 08:00 digest. Each <strong>Log follow-up</strong> records what was said and sets the next date.</li>
+  <li><strong>Accept and set up services</strong>: for a lead, this creates the client; for a client, it adds the services. Each line becomes a service at its net fee and deadlines generate straight away.</li>
+  <li><strong>Close without a sale</strong> records Declined or Withdrawn with a reason. Closed proposals keep their full history.</li>
+  <li>The figures at the top (open proposals and value, follow-ups due, won and declined this month, win rate over 12 months) each open the matching list. The dashboard also shows <strong>Active clients</strong> and the proposal figures.</li>
 </ul>
 <h3>Website form</h3>
 <p>Your website, Zapier or Power Automate can post enquiries straight in. They arrive assigned to the Business Development person with the fewest open leads, with "First contact" due the next working day. Your web developer needs the address and secret from the administrator:</p>

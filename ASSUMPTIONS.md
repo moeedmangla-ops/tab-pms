@@ -28,3 +28,7 @@ Professional defaults chosen where the spec was silent. Change any of these by e
 | 22 | Queue | pg-boss (Postgres-backed durable queue) — no Redis needed. Schedules in Asia/Dubai. | `src/jobs/worker.ts` |
 | 23 | Import | Dates accepted as YYYY-MM-DD or DD/MM/YYYY (UAE convention); year-end as DD/MM, "31 Mar" or a full date. | `services/import.ts` |
 | 24 | Audit Staff | Can view assigned clients and edit only audit-type obligations. | `MATRIX` in `permissions.ts` |
+| 25 | Proposals | Proposals follow the Leads permissions. Business Development can propose to leads only (no client access). | `proposalWhere()` in `services/proposals.ts` |
+| 26 | Proposal value | First-year value = recurring fees annualised (monthly ×12, quarterly ×4, annual ×1) + one-off fees once, excluding VAT. VAT shown at the current STANDARD rate from the vat_rate table. | `computeTotals()` |
+| 27 | Proposal follow-ups | Sent and Negotiation proposals must have a next follow-up date (database CHECK). Owner is emailed on working days from that date until a follow-up is logged. | `runProposalReminders()` |
+| 28 | Proposal numbers | `PRO-YYYY-NNNN`, gapless per year of the issue date, sharing the invoice_series table with prefix PRO. | `nextNumber()` |

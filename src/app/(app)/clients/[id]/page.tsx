@@ -3,6 +3,7 @@ import { ServiceLine } from "@prisma/client";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { access } from "@/lib/permissions";
+import { proposalWhere, STATUS_LABEL as P_LABEL, STATUS_TONE as P_TONE } from "@/lib/services/proposals";
 import { getClientForActor } from "@/lib/services/clients";
 import { STATUS_LABEL, tone, isOverdue } from "@/lib/engine/workflow";
 import { formatDate, formatDateTime, todayDubai } from "@/lib/dates";
@@ -11,7 +12,7 @@ import { ConfirmButton } from "@/components/client";
 import { SP, one } from "@/lib/web";
 import { addContact, addEngagement, addTask, archive, endEngagement, logCommunication, removeContact, saveNotes, setStopWork, setTaskStatus } from "../actions";
 
-const TABS = ["overview", "contacts", "services", "obligations", "documents", "communication", "tasks", "notes", "audit"] as const;
+const TABS = ["overview", "contacts", "services", "proposals", "obligations", "documents", "communication", "tasks", "notes", "audit"] as const;
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
 export default async function ClientProfile({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SP }) {
@@ -95,6 +96,7 @@ export default async function ClientProfile({ params, searchParams }: { params: 
       {tab === "contacts" && <Contacts id={id} canEdit={canEdit} />}
       {tab === "services" && <Services id={id} canEdit={canEdit} staff={staff} />}
       {tab === "obligations" && <Obligations id={id} today={today} />}
+      {tab === "proposals" && <ClientProposals id={id} u={u} />}
       {tab === "documents" && (
         <section className="card"><Empty>Document storage is Phase 4 (BUILD_SPEC Section 9). Not built yet.</Empty></section>
       )}
@@ -318,6 +320,28 @@ async function Audit({ id }: { id: string }) {
             </tr>
           ))}
           {rows.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted">No audit entries.</td></tr>}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+async function ClientProposals({ id, u }: { id: string; u: Awaited<ReturnType<typeof requireUser>> }) {
+  const canSee = access(u, "leads").scope !== "none";
+  const rows = canSee ? await prisma.proposal.findMany({ where: { AND: [proposalWhere(u), { clientId: id }] }, include: { owner: { select: { name: true } } }, orderBy: { createdAt: "desc" } }) : [];
+  return (
+    <section className="card overflow-hidden">
+      <div className="flex items-center justify-between border-b border-line px-3 py-2">
+        <h2 className="h2">Proposals</h2>
+        {access(u, "leads").edit && <Link className="btn btn-primary" href={`/proposals/new?clientId=${id}`}>New proposal</Link>}
+      </div>
+      <table className="tbl">
+        <thead><tr><th>Number</th><th>Title</th><th>Owner</th><th>Status</th><th className="text-right">First-year value</th><th>Next follow-up</th><th>Decided</th></tr></thead>
+        <tbody>
+          {rows.map((p) => (
+            <tr key={p.id}><td className="font-mono text-[12px]"><Link href={`/proposals/${p.id}`}>{p.number}</Link></td><td><Link href={`/proposals/${p.id}`}>{p.title}</Link></td><td>{p.owner.name}</td><td><span className={`chip ${P_TONE[p.status]}`}>{P_LABEL[p.status]}</span></td><td className="text-right tabular-nums">{aed(p.firstYearValue)}</td><td>{formatDate(p.nextFollowUpDate)}</td><td>{formatDateTime(p.decidedAt)}</td></tr>
+          ))}
+          {rows.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-muted">{canSee ? "No proposals for this client. Use New proposal to offer extra services." : "Your role does not include proposals."}</td></tr>}
         </tbody>
       </table>
     </section>

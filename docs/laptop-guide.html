@@ -88,14 +88,14 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
 <section class="step">
   <h3>Download the system</h3>
   <p>Open the Start menu, type <strong>PowerShell</strong>, and open it. Paste these two lines (right-click pastes), pressing Enter after each:</p>
-  <div class="cmd"><pre id="c1">cd $HOME\Documents</pre><button type="button" data-copy="c1">Copy</button></div>
+  <div class="cmd"><pre id="c1">cd C:\</pre><button type="button" data-copy="c1">Copy</button></div>
   <div class="cmd"><pre id="c2">git clone https://github.com/moeedmangla-ops/tab-pms</pre><button type="button" data-copy="c2">Copy</button></div>
-  <p>A browser window asks you to sign in to GitHub; approve it. You now have a folder <span class="file">Documents\tab-pms</span>. Everything below happens inside its <span class="file">windows</span> folder.</p>
+  <p>A browser window asks you to sign in to GitHub; approve it. You now have a folder <span class="file">C:\tab-pms</span>. Keep it here rather than in Documents: OneDrive would otherwise try to sync thousands of program files. Everything below happens inside its <span class="file">windows</span> folder.</p>
 </section>
 
 <section class="step">
   <h3>Run the setup</h3>
-  <p>In File Explorer open <span class="file">Documents\tab-pms\windows</span> and double-click <span class="file">setup.bat</span>. If Windows shows "Windows protected your PC", click <em>More info</em>, then <em>Run anyway</em>. It asks a few questions:</p>
+  <p>In File Explorer open <span class="file">C:\tab-pms\windows</span> and double-click <span class="file">setup.bat</span>. If Windows shows "Windows protected your PC", click <em>More info</em>, then <em>Run anyway</em>. It asks a few questions:</p>
   <div class="prompts">
     <div>Password for the 'postgres' user</div><div>The one you wrote down in step 1</div>
     <div>Load the 20 demo clients?</div><div><strong>Y</strong> to look around with sample data, <strong>N</strong> to start clean for real work</div>
@@ -135,7 +135,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
   <tr><td>Stop it</td><td>Double-click <span class="file">stop.bat</span></td></tr>
   <tr><td>Start it again</td><td>Double-click <span class="file">start.bat</span>, or just sign out and back in to Windows</td></tr>
   <tr><td>Back up right now</td><td>Double-click <span class="file">backup.bat</span>, for example before a big import</td></tr>
-  <tr><td>Install a new version</td><td>Double-click <span class="file">update.bat</span>. It backs up first, downloads the update, and rebuilds. Then run <span class="file">start.bat</span>.</td></tr>
+  <tr><td>Install a new version (for example to get Proposals)</td><td>Double-click <span class="file">update.bat</span>. It backs up first, downloads the update, updates the database and rebuilds. Then run <span class="file">start.bat</span>.</td></tr>
 </table></div>
 
 <h2>Letting colleagues in the office use it</h2>
@@ -177,7 +177,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
   <tr><td>Browser says "This site can't be reached"</td><td>The system isn't running. Double-click start.bat and wait 15 seconds.</td></tr>
   <tr><td>"Can't reach database server"</td><td>PostgreSQL stopped. Start menu → <strong>Services</strong> → find <code>postgresql-x64-16</code> → Start. Set its Startup type to Automatic.</td></tr>
   <tr><td>Wrong password too many times</td><td>Wait 15 minutes, or have the administrator reset it in Settings → Users.</td></tr>
-  <tr><td>New phone, lost authenticator</td><td>The administrator ticks <strong>reset 2FA</strong> for you in Settings → Users. You scan a new QR code at the next sign-in.</td></tr>
+  <tr><td>New phone, lost authenticator, or forgotten password</td><td>Another administrator can tick <strong>reset 2FA</strong> for you in Settings → Users. If you are the only administrator, double-click <span class="file">reset-login.bat</span>, type your email, and optionally a new password. You scan a new QR code at the next sign-in.</td></tr>
   <tr><td>Port 3000 already in use</td><td>The system is probably already running. Run stop.bat, then start.bat.</td></tr>
   <tr><td>Red "job failed" banner in the system</td><td>Settings → Jobs shows which job and why.</td></tr>
 </table></div>
@@ -190,7 +190,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 13px; border-top: 1px
 </div>
 <p style="margin-top:14px">When the team depends on it every day, move it to an always-on office PC or a hosted server. You use the same files and restore your latest backup there.</p>
 
-<footer>Files referred to are in <span class="file">Documents\tab-pms\windows</span>. Written for Windows; the scripts have not yet been run on a Windows machine, so send any error message you see and it will be fixed.</footer>
+<footer>Files referred to are in <span class="file">C:\tab-pms\windows</span>. Written for Windows; the scripts have not yet been run on a Windows machine, so send any error message you see and it will be fixed.</footer>
 </main>
 
 <script>

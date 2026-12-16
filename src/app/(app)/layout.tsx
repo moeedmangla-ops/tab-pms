@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ["/obligations", "Obligations", can("obligations")],
     ["/clients", "Clients", can("clients")],
     ["/leads", "Leads", can("leads")],
+    ["/proposals", "Proposals", can("leads")],
     ["/reports/missing-data", "Missing data", can("clients")],
     ["/settings", "Settings", can("settings")],
     ["/audit", "Audit trail", can("audit")],

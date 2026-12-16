@@ -15,7 +15,8 @@
     "test:e2e": "node tests/e2e/smoke.mjs",
     "test:acceptance": "MAIL_TRANSPORT=console tsx scripts/acceptance.ts",
     "test:load": "tsx scripts/loadtest.ts",
-    "job": "tsx src/jobs/worker.ts --once"
+    "job": "tsx src/jobs/worker.ts --once",
+    "test:proposals": "MAIL_TRANSPORT=console tsx scripts/proposals-check.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
