@@ -4,6 +4,8 @@
 
 | File | What it does |
 |---|---|
+| **`laptop-mode.bat`** | **One double-click: installs or updates, start with Windows, daily OneDrive backup, desktop "TAB PMS" icon, starts it** |
+| `open.bat` | What the desktop icon runs: opens the system, starting it first if needed |
 | `setup.bat` | One-time: creates the database, writes `.env`, installs, builds (asks demo or clean) |
 | `start.bat` / `stop.bat` | Start or stop the web app and the reminder worker |
 | `autostart.bat` | Start at Windows sign-in, back up daily at 13:00 to OneDrive, no sleep on mains power |
