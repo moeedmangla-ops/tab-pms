@@ -11,18 +11,27 @@ Step "Checking PostgreSQL"
 $pg = Find-PgBin
 Write-Host "    Found $pg"
 
+# Port: 5432 by default; 5433 (or another) when 5432 was taken during installation.
+$listening = @(5432, 5433, 5434, 5435) | Where-Object { Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue }
+$suggest = if (@($listening).Count -gt 0) { @($listening)[-1] } else { 5432 }
+if (@($listening).Count -gt 1) { Write-Host "    More than one PostgreSQL is running (ports $(@($listening) -join ', ')). Use the port you chose when you installed PostgreSQL 16." -ForegroundColor Yellow }
+$answer = Read-Host "PostgreSQL port - press Enter for $suggest, or type the port you chose during installation"
+$pgPort = if ($answer.Trim()) { $answer.Trim() } else { "$suggest" }
+if ($pgPort -notmatch '^\d{2,5}$') { throw "The port must be a number such as 5432 or 5433." }
+Write-Host "    Using port $pgPort"
+
 Step "Creating the database"
 $sec = Read-Host "Type the password you chose for the 'postgres' user when installing PostgreSQL" -AsSecureString
 $env:PGPASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec))
 $psql = Join-Path $pg "psql.exe"
-& $psql -U postgres -h localhost -tAc "SELECT 1" | Out-Null
+& $psql -U postgres -h localhost -p $pgPort -tAc "SELECT 1" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Could not sign in to PostgreSQL as 'postgres'. Check the password and that PostgreSQL is running." }
 $dbPass = -join ((48..57) + (97..122) | Get-Random -Count 24 | ForEach-Object { [char]$_ })
-$hasUser = & $psql -U postgres -h localhost -tAc "SELECT 1 FROM pg_roles WHERE rolname='tab'"
-if ($hasUser -match '1') { & $psql -U postgres -h localhost -c "ALTER USER tab WITH PASSWORD '$dbPass';" | Out-Null }
-else { & $psql -U postgres -h localhost -c "CREATE USER tab WITH PASSWORD '$dbPass' CREATEDB;" | Out-Null }
-$hasDb = & $psql -U postgres -h localhost -tAc "SELECT 1 FROM pg_database WHERE datname='tab_pms'"
-if (-not ($hasDb -match '1')) { & $psql -U postgres -h localhost -c "CREATE DATABASE tab_pms OWNER tab;" | Out-Null }
+$hasUser = & $psql -U postgres -h localhost -p $pgPort -tAc "SELECT 1 FROM pg_roles WHERE rolname='tab'"
+if ($hasUser -match '1') { & $psql -U postgres -h localhost -p $pgPort -c "ALTER USER tab WITH PASSWORD '$dbPass';" | Out-Null }
+else { & $psql -U postgres -h localhost -p $pgPort -c "CREATE USER tab WITH PASSWORD '$dbPass' CREATEDB;" | Out-Null }
+$hasDb = & $psql -U postgres -h localhost -p $pgPort -tAc "SELECT 1 FROM pg_database WHERE datname='tab_pms'"
+if (-not ($hasDb -match '1')) { & $psql -U postgres -h localhost -p $pgPort -c "CREATE DATABASE tab_pms OWNER tab;" | Out-Null }
 if ($LASTEXITCODE -ne 0) { throw "Could not create the database." }
 Remove-Item Env:\PGPASSWORD
 Write-Host "    Database tab_pms is ready"
@@ -31,7 +40,7 @@ Step "Writing settings (.env)"
 $secret = (& node -e "console.log(require('crypto').randomBytes(32).toString('hex'))").Trim()
 $hook = (& node -e "console.log(require('crypto').randomBytes(16).toString('hex'))").Trim()
 $envText = @"
-DATABASE_URL="postgresql://tab:$dbPass@localhost:5432/tab_pms?schema=public"
+DATABASE_URL="postgresql://tab:$dbPass@localhost:$pgPort/tab_pms?schema=public"
 SESSION_SECRET="$secret"
 APP_URL="http://localhost:3000"
 SESSION_TIMEOUT_HOURS=8
