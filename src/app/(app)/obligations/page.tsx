@@ -59,7 +59,7 @@ export default async function Obligations({ searchParams }: { searchParams: SP }
 
   return (
     <>
-      <PageHead title="Obligations" sub="Every deadline for every client, one list. Overdue first, then due soonest.">
+      <PageHead title="Tax & compliance deadlines" sub="VAT returns, Corporate Tax returns, licence and engagement renewals for every client, in one list. Overdue first, then due soonest.">
         {(["list", "kanban", "calendar", "year"] as const).map((m) => (
           <Link key={m} href={`/obligations${qs(base, { mode: m })}`} className={`btn ${p.mode === m ? "btn-primary" : ""}`}>{m === "year" ? "Year grid" : m[0].toUpperCase() + m.slice(1)}</Link>
         ))}

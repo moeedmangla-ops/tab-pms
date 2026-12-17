@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const nav: [string, string, boolean][] = [
     ["/", "Dashboard", true],
     ["/work", "My work", can("obligations") || can("leads")],
-    ["/obligations", "Obligations", can("obligations")],
+    ["/obligations", "Tax & compliance", can("obligations")],
     ["/clients", "Clients", can("clients")],
     ["/leads", "Leads", can("leads")],
     ["/proposals", "Proposals", can("leads")],

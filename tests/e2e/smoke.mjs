@@ -53,6 +53,13 @@ try {
   await mp.waitForURL(/status=OVERDUE/);
   const listTotal = Number(((await mp.locator("text=/of \\d+/").first().textContent()).match(/of ([\d,]+)/) ?? [0, "0"])[1].replace(",", ""));
   check("dashboard 'Overdue' figure matches the list it opens", overdueN === listTotal, `${overdueN} vs ${listTotal}`);
+  await mp.goto(`${BASE}/`);
+  check("dashboard shows a Tax & compliance section and menu item", (await mp.locator("h2:has-text('Tax & compliance')").count()) >= 1 && (await mp.locator("nav a:has-text('Tax & compliance')").count()) >= 1);
+  const vatN = Number((await mp.locator("a:has-text('VAT returns due in 30 days') > div").nth(1).textContent()).trim());
+  await mp.locator("a:has-text('VAT returns due in 30 days')").click();
+  await mp.waitForURL(/type=VAT_RETURN/);
+  const vatList = Number(((await mp.locator("text=/of \\d+/").first().textContent()).match(/of ([\d,]+)/) ?? [0, "-1"])[1].replace(",", ""));
+  check("dashboard 'VAT returns due in 30 days' matches its list", vatN === vatList, `${vatN} vs ${vatList}`);
   await mp.goto(`${BASE}/obligations?view=firm&status=OPEN`);
   await shot(mp, "02-obligations-list");
   for (const m of ["kanban", "calendar", "year"]) {
